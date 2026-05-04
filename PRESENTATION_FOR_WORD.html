@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RoutePulse / The Food Runner — Presentation (12–15 slides)</title>
+<style>
+body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.35; margin: 1in; color: #111; }
+h1 { font-size: 18pt; border-bottom: 1px solid #ccc; padding-bottom: 6px; }
+h2 { font-size: 14pt; margin-top: 28px; page-break-after: avoid; }
+h3 { font-size: 11pt; margin-top: 14px; color: #333; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+th, td { border: 1px solid #999; padding: 8px; text-align: left; vertical-align: top; }
+th { background: #f0f0f0; }
+pre { font-family: Consolas, monospace; font-size: 10pt; background: #f8f8f8; padding: 10px; white-space: pre-wrap; border: 1px solid #ddd; }
+.note { margin-top: 8px; padding-left: 12px; border-left: 3px solid #369; font-style: italic; color: #444; }
+hr { margin: 24px 0; border: none; border-top: 1px dashed #ccc; }
+.small { font-size: 10pt; color: #555; }
+</style>
+</head>
+<body>
+
+<h1>RoutePulse / The Food Runner</h1>
+<p class="small"><strong>Presentation deck · 12–15 slides · 10–15 minutes.</strong> Open this file in Microsoft Word (File → Open), then Save As .docx if you prefer.</p>
+<p class="small"><strong>Presenters:</strong> Govardhana Lakshmi Abhinaya Mandela · Sattwik Bhattacharjee — alternate slides; both ready to explain code and Firebase.</p>
+
+<hr>
+
+<h2>Slide 1 — Title</h2>
+<p><strong>On slide</strong></p>
+<ul>
+<li><strong>RoutePulse</strong> — <em>The Food Runner</em></li>
+<li>Mobile App Development · Final project</li>
+<li><strong>Team:</strong> Govardhana Lakshmi Abhinaya Mandela · Sattwik Bhattacharjee</li>
+<li>Stack: <strong>Flutter · Firebase</strong> (Auth, Firestore, Storage, FCM)</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> ~20 seconds — name deliverable and stack; point to APK/emulator.</p>
+
+<h2>Slide 2 — Problem &amp; who it’s for</h2>
+<ul>
+<li><strong>Problem:</strong> fragmented communication between customer · restaurant · driver; weak dispatch; poor visibility into order state.</li>
+<li><strong>Users:</strong> hungry customers, kitchen operators, gig drivers.</li>
+<li><strong>Outcome:</strong> one synchronized flow with transparent status and fair, explainable driver matching.</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Tie to real pain (late food, “where’s my driver?”); don’t read verbatim.</p>
+
+<h2>Slide 3 — Objectives</h2>
+<ol>
+<li>Role-based accounts (customer / restaurant / driver).</li>
+<li><strong>Real-time</strong> order lifecycle in Firestore.</li>
+<li><strong>Assignment module:</strong> score drivers → offer → accept → deliver.</li>
+<li><strong>Visibility:</strong> live tracking + stored ranking rationale.</li>
+<li><strong>Firebase requirement:</strong> Auth + Firestore + Storage + FCM.</li>
+</ol>
+<p class="note"><strong>Speaker notes:</strong> Map each bullet to something you’ll show live.</p>
+
+<h2>Slide 4 — Inputs &amp; outputs (core module)</h2>
+<p><strong>Inputs to assignment engine</strong></p>
+<ul>
+<li>Driver GPS + status (available / near done / busy)</li>
+<li>Restaurant coordinates</li>
+<li>Order urgency (0–1 from checkout)</li>
+</ul>
+<p><strong>Outputs</strong></p>
+<ul>
+<li>Ranked candidate list + weights persisted on the order</li>
+<li>Top driver offer (offeredDriverId) + expiry</li>
+<li>UI updates via Firestore listeners</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Answers “inputs/outputs” for graders.</p>
+
+<h2>Slide 5 — High-level solution (diagram)</h2>
+<p><strong>ASCII diagram</strong> (for slide or Word shapes)</p>
+<pre>[ Flutter app ]
+  Customer ──┐
+  Restaurant ├──► Firestore ◄── Driver
+             │
+             └──► Auth (all roles)
+
+Restaurant / Driver ──► Storage (images, proof)
+Driver ──► FCM (notifications)</pre>
+<p class="small">Optional: paste Mermaid from README/PRESENTATION.md into https://mermaid.live → export PNG for PowerPoint.</p>
+<p class="note"><strong>Speaker notes:</strong> Thin client; Firebase is system of record; Flutter listens and renders.</p>
+
+<h2>Slide 6 — Key UI flow</h2>
+<pre>Customer:    Discover → Menu → Checkout → Track
+Restaurant:  Kitchen → Confirm → Dispatch
+Driver:      Offers → Accept → Delivering → Proof / Complete</pre>
+<ul>
+<li>Empty states until the pipeline runs — intentional for multi-role demo.</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Left-to-right walk; mention Help (?) in app.</p>
+
+<h2>Slide 7 — Data model (Firestore)</h2>
+<table>
+<tr><th>Collection</th><th>Purpose</th></tr>
+<tr><td>users</td><td>profile, role, driver GPS/status, FCM token</td></tr>
+<tr><td>restaurants</td><td>listing, lat/lng, owner</td></tr>
+<tr><td>menu_items</td><td>belongs to restaurant</td></tr>
+<tr><td>orders</td><td>lines, urgency, status, assignmentCandidates, offeredDriverId, driver</td></tr>
+<tr><td>reviews</td><td>optional post-delivery</td></tr>
+</table>
+<p class="note"><strong>Speaker notes:</strong> Drivers as users with role: driver — simpler security and queries.</p>
+
+<h2>Slide 8 — Architecture decisions</h2>
+<ul>
+<li><strong>Flutter + Provider:</strong> CartController above Navigator so pushed routes (menu/checkout) share state.</li>
+<li><strong>Repositories</strong> per domain — assignment engine stays pure Dart (unit-testable).</li>
+<li><strong>Graduate:</strong> geohash prefilter; transaction on accept; map with live coords.</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Dispatch runs on Dispatch tap; real-time = document streams, not GPS-every-second re-ranking.</p>
+
+<h2>Slide 9 — Assignment logic (pseudocode)</h2>
+<pre>FOR each driver with GPS in (geohash pool OR full pool):
+  distanceScore = 1 / (1 + km_to_restaurant)
+  urgencyScore = clamp(order.urgency, 0, 1)
+  statusScore = f(available &gt; near_done &gt; busy)
+  total = (wD*distance + wU*urgency + wS*status) / (wD+wU+wS)
+SORT by total DESC
+IF no non-busy drivers: rerun including busy (fallback)
+WRITE candidates[] + offer top driver to Firestore</pre>
+<p><strong>Weights:</strong> 0.45 / 0.35 / 0.20 (distance / urgency / status).</p>
+<p class="note"><strong>Speaker notes:</strong> assignment_engine.dart; explainability via components JSON.</p>
+
+<h2>Slide 10 — Firebase integration</h2>
+<ul>
+<li><strong>Auth:</strong> email/password; role in users/{uid}.</li>
+<li><strong>Firestore:</strong> .snapshots() for orders, offers, tracking.</li>
+<li><strong>Storage:</strong> menu images + delivery proof (fallback if bucket unavailable).</li>
+<li><strong>FCM:</strong> token on sign-in; handlers in main.dart.</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Console screenshot optional; live demo proves writes.</p>
+
+<h2>Slide 11 — Testing &amp; validation</h2>
+<ul>
+<li><strong>Strategy:</strong> unit tests on assignment logic; widget smoke; manual E2E across three roles.</li>
+<li><strong>Sample tests:</strong> closer driver ranks higher; busy-only pool triggers fallback (test/assignment_engine_test.dart).</li>
+<li><strong>Fixes:</strong> CartController Provider lifted above MaterialApp; driver Busy vs Available — UI clarity; Dispatch order for demos.</li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> flutter test live or screenshot.</p>
+
+<h2>Slide 12 — Team &amp; contributions</h2>
+<table>
+<tr><th>Member</th><th>Focus</th></tr>
+<tr><td>Govardhana Lakshmi Abhinaya Mandela</td><td>Customer UX (Discover, orders, checkout, tracking), theme &amp; polish, docs/presentation</td></tr>
+<tr><td>Sattwik Bhattacharjee</td><td>Firebase wiring, assignment engine &amp; dispatch, driver/restaurant flows, tests, Storage/FCM</td></tr>
+</table>
+<p class="note"><strong>Speaker notes:</strong> Each takes ~4–5 slides; prepare “why” answers with file + line.</p>
+
+<h2>Slide 13 — Live demo checklist</h2>
+<ol>
+<li>Restaurant → Confirm → Dispatch</li>
+<li>Driver → Available → Save location → Accept → Delivering → complete (+ proof if Storage on)</li>
+<li>Customer → Track → Assignment scores</li>
+</ol>
+<p class="note"><strong>Speaker notes:</strong> Three accounts rehearsed once.</p>
+
+<h2>Slide 14 — Code evidence (references)</h2>
+<ul>
+<li><strong>A — Weighted scoring:</strong> lib/services/assignment_engine.dart — DriverScore components + sort.</li>
+<li><strong>B — Persist offer:</strong> lib/services/order_repository.dart — dispatchAssignment writes assignmentCandidates, weightsUsed, offeredDriverId.</li>
+<li><strong>C — Real-time:</strong> lib/services/order_repository.dart — watchOrder / watchOffersForDriver use .snapshots().</li>
+<li><strong>D — Transactions:</strong> lib/services/assignment_transaction_service.dart — accept flow.</li>
+</ul>
+<p class="small">Keep ≤15 lines per snippet on slide; use IDE for detail.</p>
+
+<h2>Slide 15 — Summary &amp; Q&amp;A</h2>
+<ul>
+<li><strong>Delivered:</strong> three-role delivery + weighted explainable assignment + live Firestore + Storage/FCM.</li>
+<li><strong>Graduate:</strong> geohash · transactional accept · map tracking.</li>
+<li><strong>Questions</strong></li>
+</ul>
+<p class="note"><strong>Speaker notes:</strong> Thank instructor; both face Q&amp;A.</p>
+
+<hr>
+
+<h3>12-slide option</h3>
+<p>Merge: slides 4+5, 6+7, 13+15 as noted in PRESENTATION.md.</p>
+
+<h3>Optional appendix</h3>
+<ul>
+<li>firestore.rules, storage.rules</li>
+<li>flutter test screenshot</li>
+<li>Order lifecycle: placed → confirmed → driver_offered → assigned → delivered</li>
+</ul>
+
+</body>
+</html>
